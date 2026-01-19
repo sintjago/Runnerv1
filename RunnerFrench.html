@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coureur de Lettres</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --game-font: 'Orbitron', sans-serif;
+      --bg-color: #b0b0b0;
+      --obstacle-color: #333;
+      --runner-outline: #000;
+      --letter-color: #000;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--game-font);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-color: #f4f4f4;
+    }
+
+    h1 {
+      margin-top: 10px;
+      color: #00274D;
+      font-family: var(--game-font);
+    }
+
+    .topStats {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      width: 90vw;
+      max-width: 500px;
+      font-size: 18px;
+      color: #333;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-around;
+    }
+
+    #streakBar {
+      font-weight: bold;
+      color: #d62828;
+      font-family: var(--game-font);
+      transition: transform 0.3s ease;
+    }
+
+    #streakBar.highlight {
+      transform: scale(1.2);
+    }
+
+    #gameBox {
+      position: relative;
+      width: 90vw;
+      height: 50vh;
+      max-width: 500px;
+      max-height: 400px;
+      overflow: hidden;
+      border: 2px solid #333;
+      margin-top: 5px;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-color);
+    }
+
+    #lifeSection {
+      margin-top: 10px;
+      font-size: 16px;
+      text-align: center;
+    }
+
+    #livesDisplay {
+      font-weight: bold;
+      color: green;
+    }
+
+    #optionControls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 10px;
+      gap: 6px;
+    }
+
+    #topOptions, #bottomOptions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .colorButton {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid #333;
+    }
+
+    .grayscale { background-color: #b0b0b0; }
+    .inverted { background-color: #222; }
+    .umich { background-color: #00274D; }
+    .mint { background-color: #d0f5e3; }
+    .peach { background-color: #fff0eb; }
+    .lavender { background-color: #eae4ff; }
+
+    #soundToggle {
+      cursor: pointer;
+      font-size: 24px;
+    }
+
+    #pauseBtn, #startBtn {
+      padding: 5px 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    #fontPicker {
+      font-size: 14px;
+    }
+
+    #accordionToggle {
+      margin-top: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    #letterGridWrapper {
+      display: none;
+      margin-top: 10px;
+    }
+
+    #letterGrid {
+      display: grid;
+      grid-template-columns: repeat(8, auto);
+      gap: 8px;
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+      justify-content: center;
+      text-align: center;
+      font-size: 16px;
+    }
+
+    .letterCell {
+      padding: 10px;
+      background-color: #fff;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      cursor: pointer;
+      min-width: 60px;
+    }
+
+    .letterCell strong {
+      display: block;
+      font-size: 18px;
+      white-space: nowrap;
+    }
+
+    .letterSentence {
+      font-size: 14px;
+      margin-top: 4px;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+  <h1>Coureur de Lettres</h1>
+
+  <div class="topStats">
+    <div>Score : <span id="scoreDisplay">0</span></div>
+    <div id="streakBar">🔥 Série : 0</div>
+    <div>Temps : <span id="timerDisplay">∞</span></div>
+  </div>
+
+  <div id="gameBox">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <div id="lifeSection">
+    25 obstacles franchis = +1 vie | Vies : <span id="livesDisplay">3</span> &nbsp;|&nbsp; Appuie sur <strong>espace</strong> ou <strong>clique</strong> pour sauter.
+  </div>
+
+  <div id="optionControls">
+    <div id="topOptions">
+      <button id="startBtn">Démarrer le jeu</button>
+      Temps :
+      <label><input type="radio" name="timeLimit" value="60" /> 1 min</label>
+      <label><input type="radio" name="timeLimit" value="120" /> 2 min</label>
+      <label><input type="radio" name="timeLimit" value="180" /> 3 min</label>
+      <label><input type="radio" name="timeLimit" value="endless" checked /> Infini</label>
+
+      <span style="margin-left: 10px;">Police :
+        <select id="fontPicker">
+          <option value="'Orbitron', sans-serif" selected>Orbitron</option>
+          <option value="'Press Start 2P'">Press Start 2P</option>
+          <option value="'Rubik Glitch'">Rubik Glitch</option>
+          <option value="'Luckiest Guy'">Luckiest Guy</option>
+          <option value="'VT323'">VT323</option>
+          <option value="'Faster One'">Faster One</option>
+          <option value="'Kalam'">Kalam</option>
+          <option value="'Pacifico'">Pacifico</option>
+          <option value="'Indie Flower'">Indie Flower</option>
+          <option value="'Raleway'">Raleway</option>
+        </select>
+      </span>
+    </div>
+
+    <div id="bottomOptions">
+      <input type="checkbox" id="fasterModeCheckbox" /> Mode rapide
+      <input type="checkbox" id="rotatingLettersCheckbox" checked /> Lettres tournantes
+
+      <div class="colorButton grayscale" onclick="setColorMode('grayscale')"></div>
+      <div class="colorButton inverted" onclick="setColorMode('inverted')"></div>
+      <div class="colorButton umich" onclick="setColorMode('umich')"></div>
+      <div class="colorButton mint" onclick="setColorMode('mint')"></div>
+      <div class="colorButton peach" onclick="setColorMode('peach')"></div>
+      <div class="colorButton lavender" onclick="setColorMode('lavender')"></div>
+
+      <span id="soundToggle">🔊</span>
+      <button id="pauseBtn">Pause</button>
+    </div>
+  </div>
+
+  <div id="accordionToggle">📘 Afficher l’alphabet</div>
+  <div id="letterGridWrapper">
+    <div id="letterGrid"></div>
+  </div>
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const scoreDisplay = document.getElementById("scoreDisplay");
+const timerDisplay = document.getElementById("timerDisplay");
+const streakBar = document.getElementById("streakBar");
+const fontPicker = document.getElementById("fontPicker");
+const soundToggle = document.getElementById("soundToggle");
+const pauseBtn = document.getElementById("pauseBtn");
+const startBtn = document.getElementById("startBtn");
+const livesDisplay = document.getElementById("livesDisplay");
+const accordionToggle = document.getElementById("accordionToggle");
+const letterGridWrapper = document.getElementById("letterGridWrapper");
+const letterGrid = document.getElementById("letterGrid");
+
+const fasterModeCheckbox = document.getElementById("fasterModeCheckbox");
+const rotatingLettersCheckbox = document.getElementById("rotatingLettersCheckbox");
+
+// ✅ Alphabet français avec lettres à sons distincts
+const alphabet = [
+  "A", "B", "C", "Ç", "D", "E", "É", "È", "Ê", "Ë", "F", "G", "H", "I", "Î", "Ï",
+  "J", "K", "L", "M", "N", "O", "Ô", "P", "Q", "R", "S", "T", "U", "Û", "Ü", "V", "W", "X", "Y", "Z"
+];
+
+// ✅ Phrases éducatives
+const phrases = {
+  A: "A comme Avion", B: "B comme Banane", C: "C comme Chien", Ç: "Ç comme Ça",
+  D: "D comme Drapeau", E: "E comme Escargot", É: "É comme École", È: "È comme Père",
+  Ê: "Ê comme Forêt", Ë: "Ë comme Noël", F: "F comme Fleur", G: "G comme Gâteau",
+  H: "H comme Hérisson", I: "I comme Igloo", Î: "Î comme Île", Ï: "Ï comme Naïf",
+  J: "J comme Jouet", K: "K comme Koala", L: "L comme Lapin", M: "M comme Maison",
+  N: "N comme Nuage", O: "O comme Orange", Ô: "Ô comme Hôpital", P: "P comme Pomme",
+  Q: "Q comme Quatre", R: "R comme Robot", S: "S comme Soleil", T: "T comme Tigre",
+  U: "U comme Usine", Û: "Û comme Flûte", Ü: "Ü comme Caparaçon", V: "V comme Voiture",
+  W: "W comme Wagon", X: "X comme Xylophone", Y: "Y comme Yaourt", Z: "Z comme Zèbre"
+};
+
+let runner, obstacles = [], score = 0, baseSpeed = 4, gameSpeed = baseSpeed;
+let gameRunning = false, isPaused = false;
+let alphabetIndex = 0, collectedLetters = {};
+let lastLetter = "", lastObstacleSpawn = 0;
+let obstacleSpawnInterval = 670 * 0.8; // ~536 ms → 20% faster spawn rate
+let gameStartTime = null, selectedTimeLimit = null;
+let soundEnabled = true;
+let currentFont = getComputedStyle(document.documentElement).getPropertyValue('--game-font');
+let currentStreak = 0, bestStreak = 0;
+let lives = 3, jumpCount = 0;
+
+canvas.width = canvas.parentElement.clientWidth;
+canvas.height = canvas.parentElement.clientHeight;
+
+// ✅ Thèmes de couleurs
+const colorThemes = {
+  grayscale: { bg: "#b0b0b0", runner: "#000", obstacle: "#444", text: "#000" },
+  inverted: { bg: "#222", runner: "#FFF", obstacle: "#999", text: "#FFF" },
+  umich:    { bg: "#00274D", runner: "#FFCB05", obstacle: "#FFCB05", text: "#FFF" },
+  mint:     { bg: "#d0f5e3", runner: "#0B8457", obstacle: "#3DDC97", text: "#000" },
+  peach:    { bg: "#fff0eb", runner: "#FF6B6B", obstacle: "#B23A48", text: "#000" },
+  lavender: { bg: "#eae4ff", runner: "#372948", obstacle: "#7B61FF", text: "#000" }
+};
+
+// ✅ Appliquer le thème
+function applyTheme(mode) {
+  const theme = colorThemes[mode] || colorThemes["grayscale"];
+  document.documentElement.style.setProperty("--bg-color", theme.bg);
+  document.documentElement.style.setProperty("--runner-outline", theme.runner);
+  document.documentElement.style.setProperty("--obstacle-color", theme.obstacle);
+  document.documentElement.style.setProperty("--letter-color", theme.text);
+}
+
+function setColorMode(mode) {
+  colorMode = mode;
+  applyTheme(mode);
+  lastLetter = "";
+}
+
+// ✅ Affichage de la racha
+function updateStreakDisplay() {
+  streakBar.textContent = `🔥 Série : ${currentStreak}`;
+  streakBar.classList.add("highlight");
+  setTimeout(() => streakBar.classList.remove("highlight"), 300);
+}
+
+function resetStreak() {
+  currentStreak = 0;
+  updateStreakDisplay();
+}
+
+function incrementStreak() {
+  currentStreak++;
+  if (currentStreak > bestStreak) bestStreak = currentStreak;
+  updateStreakDisplay();
+}
+
+function updateLivesDisplay() {
+  livesDisplay.textContent = lives;
+}
+
+function addJump() {
+  jumpCount++;
+  if (jumpCount >= 25) {
+    lives++;
+    jumpCount = 0;
+    updateLivesDisplay();
+  }
+}
+
+// ✅ Générer la grille des lettres
+function initLetterGrid() {
+  letterGrid.innerHTML = "";
+  collectedLetters = {};
+  alphabet.forEach(letter => {
+    collectedLetters[letter] = 0;
+    const cell = document.createElement("div");
+    cell.className = "letterCell";
+    cell.id = `cell-${letter}`;
+    cell.innerHTML = `<strong>${letter}</strong><div class="letterSentence"></div>`;
+    cell.addEventListener("click", () => {
+      speak(phrases[letter]);
+      const sentence = phrases[letter] || `${letter} comme...`;
+      cell.querySelector(".letterSentence").textContent = sentence;
+    });
+    letterGrid.appendChild(cell);
+  });
+}
+
+// ✅ Mise à jour du compteur
+function updateLetterCount(letter) {
+  if (collectedLetters[letter] !== undefined) {
+    collectedLetters[letter]++;
+    const cell = document.querySelector(`#cell-${letter}`);
+    if (cell) {
+      cell.querySelector("strong").innerText = `${letter} (${collectedLetters[letter]})`;
+    }
+  }
+}
+
+// ✅ Synthèse vocale
+function speak(text) {
+  if (!soundEnabled) return;
+  const msg = new SpeechSynthesisUtterance(text);
+  msg.lang = 'fr-FR';
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(msg);
+}
+
+// ✅ Afficher / cacher l’alphabet
+accordionToggle.addEventListener("click", () => {
+  const showing = letterGridWrapper.style.display === "block";
+  letterGridWrapper.style.display = showing ? "none" : "block";
+  accordionToggle.textContent = showing ? "📘 Afficher l’alphabet" : "📕 Cacher l’alphabet";
+});
+
+// Appliquer le thème et générer la grille
+let colorMode = 'grayscale';
+applyTheme(colorMode);
+initLetterGrid();
+</script>
+<script>
+class Runner {
+  constructor() {
+    this.width = 34;
+    this.height = 34;
+    this.x = 100;
+    this.y = canvas.height - this.height;
+    this.dy = 0;
+    this.jumpPower = -11;
+    this.gravity = 0.4;
+  }
+
+  draw() {
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--runner-outline');
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(this.x + 4, this.y + 4, this.width - 8, this.height - 8);
+    if (lastLetter) {
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--letter-color');
+      ctx.font = "16px " + currentFont;
+      ctx.textAlign = "center";
+      ctx.fillText(lastLetter, this.x + this.width / 2, this.y + this.height / 2 + 5);
+    }
+  }
+
+  update() {
+    this.dy += this.gravity;
+    this.y += this.dy;
+
+    // Empêcher de passer au-dessus de l'écran
+    if (this.y < 0) {
+      this.y = 0;
+      this.dy = 0;
+    }
+
+    if (this.y > canvas.height - this.height) {
+      this.y = canvas.height - this.height;
+      this.dy = 0;
+    }
+
+    this.draw();
+  }
+
+  jump() {
+    this.dy = this.jumpPower;
+  }
+}
+
+class Obstacle {
+  constructor() {
+    this.width = 26;
+    const isTall = Math.random() < 0.1;
+    const base = isTall ? 280 : Math.random() * 100 + 60;
+    this.height = base * 0.8;
+    this.x = canvas.width;
+    this.fromTop = Math.random() < 0.5; // 50% chance from top
+this.y = this.fromTop ? 0 : canvas.height - this.height;
+    this.letter = alphabet[alphabetIndex++ % alphabet.length];
+    this.letterLocked = false;
+    this.rotationIndex = 0;
+  }
+
+  draw() {
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--obstacle-color');
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--letter-color');
+    ctx.font = "30px " + currentFont;
+    ctx.textAlign = "center";
+    const letterY = this.fromTop ? this.y + this.height + 24 : this.y - 8;
+ctx.fillText(this.letter, this.x + this.width / 2, letterY);
+  }
+
+  update() {
+    this.x -= (fasterModeCheckbox.checked ? gameSpeed + 2 : gameSpeed);
+    if (!this.letterLocked && rotatingLettersCheckbox.checked) {
+      this.rotationIndex++;
+      this.letter = alphabet[this.rotationIndex % alphabet.length];
+    }
+    this.draw();
+  }
+
+  lockLetter() {
+    if (!this.letterLocked) {
+      this.letterLocked = true;
+      lastLetter = this.letter;
+      updateLetterCount(this.letter);
+      speak(this.letter);
+      score += 100;
+      scoreDisplay.innerText = score;
+      incrementStreak();
+	  addJump(); // ✅ Ajout ici, c’est maintenant correct
+    }
+  }
+}
+
+function animate(timestamp) {
+  if (!gameStartTime) gameStartTime = timestamp;
+  if (!gameRunning || isPaused) return;
+
+  const elapsed = (timestamp - gameStartTime) / 1000;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (selectedTimeLimit !== "endless" && elapsed >= selectedTimeLimit) {
+    endGame();
+    return;
+  }
+
+  if (selectedTimeLimit === "endless") {
+    gameSpeed = baseSpeed + Math.min(3, elapsed / 30);
+  }
+
+  timerDisplay.innerText = selectedTimeLimit === "endless"
+    ? "∞"
+    : Math.max(0, Math.ceil(selectedTimeLimit - elapsed)) + "s";
+
+  runner.update();
+  obstacles.forEach((ob, i) => {
+    ob.update();
+
+    if (
+      runner.x < ob.x + ob.width &&
+      runner.x + runner.width > ob.x &&
+      runner.y < ob.y + ob.height &&
+      runner.y + runner.height > ob.y
+    ) {
+      lives--;
+      updateLivesDisplay();
+      obstacles.splice(i, 1);
+      if (lives <= 0) {
+        endGame();
+      }
+    }
+
+    if (ob.x + ob.width < runner.x && !ob.letterLocked) ob.lockLetter();
+    if (ob.x + ob.width < 0) obstacles.splice(i, 1);
+  });
+
+  if (timestamp - lastObstacleSpawn > obstacleSpawnInterval) {
+    obstacles.push(new Obstacle());
+    lastObstacleSpawn = timestamp;
+  }
+
+  requestAnimationFrame(animate);
+}
+
+function endGame() {
+  gameRunning = false;
+  speak("Jeu terminé");
+  resetStreak();
+  setTimeout(() => {
+    const alertBox = document.createElement("div");
+    alertBox.style.position = "absolute";
+    alertBox.style.left = "50%";
+    alertBox.style.top = "60%";
+    alertBox.style.transform = "translate(-50%, -50%)";
+    alertBox.style.background = "#fff";
+    alertBox.style.padding = "20px";
+    alertBox.style.border = "2px solid #000";
+    alertBox.style.fontSize = "18px";
+    alertBox.innerHTML = `Jeu terminé !<br>Tu as sauté ${score / 100} colonnes.`;
+    document.getElementById("gameBox").appendChild(alertBox);
+  }, 300);
+}
+
+function restartGame() {
+  runner = new Runner();
+  obstacles = [];
+  score = 0;
+  alphabetIndex = 0;
+  gameRunning = true;
+  isPaused = false;
+  pauseBtn.textContent = "Pause";
+  gameStartTime = null;
+  gameSpeed = baseSpeed;
+  scoreDisplay.innerText = score;
+  timerDisplay.innerText = "";
+  lives = 3;
+  jumpCount = 0;
+  updateLivesDisplay();
+  initLetterGrid();
+  resetStreak();
+  const selected = document.querySelector('input[name="timeLimit"]:checked').value;
+  selectedTimeLimit = selected === "endless" ? "endless" : parseInt(selected);
+  const oldAlert = document.querySelector("#gameBox div");
+  if (oldAlert) oldAlert.remove();
+  requestAnimationFrame(animate);
+}
+
+function togglePause() {
+  isPaused = !isPaused;
+  pauseBtn.textContent = isPaused ? "Continuer" : "Pause";
+  if (!isPaused) requestAnimationFrame(animate);
+}
+
+// ✅ Événements
+startBtn.addEventListener("click", restartGame);
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (gameRunning && !isPaused) runner.jump();
+  } else if (e.key === '-') {
+    togglePause();
+  }
+});
+
+window.addEventListener("click", () => {
+  if (gameRunning && !isPaused) runner.jump();
+});
+
+window.addEventListener("resize", () => {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+});
+
+fontPicker.addEventListener("change", () => {
+  currentFont = fontPicker.value;
+  document.documentElement.style.setProperty('--game-font', currentFont);
+});
+
+soundToggle.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  soundToggle.innerText = soundEnabled ? "🔊" : "🔇";
+});
+
+pauseBtn.addEventListener("click", togglePause);
+</script>
+</body>
+</html>

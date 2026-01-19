@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>عداء الحروف</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --game-font: 'Cairo', sans-serif;
+      --bg-color: #f0f0f0;
+      --obstacle-color: #333;
+      --runner-outline: #000;
+      --letter-color: #000;
+    }
+
+    body {
+      margin: 0;
+      font-family: var(--game-font);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      background-color: #f4f4f4;
+      direction: rtl;
+    }
+
+    h1 {
+      margin-top: 10px;
+      color: #00274D;
+      font-family: var(--game-font);
+    }
+
+    .topStats {
+      margin-top: 10px;
+      display: flex;
+      justify-content: space-between;
+      width: 90vw;
+      max-width: 500px;
+      font-size: 18px;
+      color: #333;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-around;
+    }
+
+    #streakBar {
+      font-weight: bold;
+      color: #d62828;
+      font-family: var(--game-font);
+      transition: transform 0.3s ease;
+    }
+
+    #streakBar.highlight {
+      transform: scale(1.2);
+    }
+
+    #gameBox {
+      position: relative;
+      width: 90vw;
+      height: 50vh;
+      max-width: 500px;
+      max-height: 400px;
+      overflow: hidden;
+      border: 2px solid #333;
+      margin-top: 5px;
+    }
+
+    #gameCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-color);
+    }
+
+    #lifeSection {
+      margin-top: 10px;
+      font-size: 16px;
+      text-align: center;
+    }
+
+    #livesDisplay {
+      font-weight: bold;
+      color: green;
+    }
+
+    #optionControls {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      margin-top: 10px;
+      gap: 6px;
+    }
+
+    #topOptions, #bottomOptions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .colorButton {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      cursor: pointer;
+      border: 2px solid #333;
+    }
+
+    .grayscale { background-color: #b0b0b0; }
+    .inverted { background-color: #222; }
+    .umich { background-color: #00274D; }
+    .mint { background-color: #d0f5e3; }
+    .peach { background-color: #fff0eb; }
+    .lavender { background-color: #eae4ff; }
+
+    #soundToggle {
+      cursor: pointer;
+      font-size: 24px;
+    }
+
+    #pauseBtn, #startBtn {
+      padding: 5px 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    #fontPicker {
+      font-size: 14px;
+    }
+
+    #accordionToggle {
+      margin-top: 15px;
+      font-weight: bold;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    #letterGridWrapper {
+      display: none;
+      margin-top: 10px;
+    }
+
+    #letterGrid {
+      display: grid;
+      grid-template-columns: repeat(8, auto);
+      gap: 8px;
+      width: 100%;
+      max-width: 500px;
+      margin: 0 auto;
+      justify-content: center;
+      text-align: center;
+      font-size: 16px;
+    }
+
+    .letterCell {
+      padding: 10px;
+      background-color: #fff;
+      border-radius: 4px;
+      border: 1px solid #ccc;
+      cursor: pointer;
+      min-width: 60px;
+    }
+
+    .letterCell strong {
+      display: block;
+      font-size: 18px;
+      white-space: nowrap;
+    }
+
+    .letterSentence {
+      font-size: 14px;
+      margin-top: 4px;
+      color: #444;
+    }
+  </style>
+</head>
+<body>
+  <h1>عداء الحروف</h1>
+
+  <div class="topStats">
+    <div>النقاط: <span id="scoreDisplay">0</span></div>
+    <div id="streakBar">🔥 سلسلة: 0</div>
+    <div>الوقت: <span id="timerDisplay">∞</span></div>
+  </div>
+
+  <div id="gameBox">
+    <canvas id="gameCanvas"></canvas>
+  </div>
+
+  <div id="lifeSection">
+    تخطِّ ٢٥ عمودًا = ❤️ حياة إضافية | عدد الحيوات: <span id="livesDisplay">3</span> &nbsp;|&nbsp;
+    اضغط <strong>المسافة</strong> أو انقر للقفز
+  </div>
+
+  <div id="optionControls">
+    <div id="topOptions">
+      <button id="startBtn">ابدأ اللعبة</button>
+      الوقت:
+      <label><input type="radio" name="timeLimit" value="60" /> 1 دقيقة</label>
+      <label><input type="radio" name="timeLimit" value="120" /> 2 دقيقة</label>
+      <label><input type="radio" name="timeLimit" value="180" /> 3 دقائق</label>
+      <label><input type="radio" name="timeLimit" value="endless" checked /> بدون نهاية</label>
+
+      <span style="margin-right: 10px;">الخط:
+        <select id="fontPicker">
+          <option value="'Cairo', sans-serif" selected>القاهرة (Cairo)</option>
+          <option value="'Amiri', serif">أميري</option>
+          <option value="'Noto Naskh Arabic', serif">نُسخ</option>
+          <option value="'Changa', sans-serif">Changa</option>
+        </select>
+      </span>
+    </div>
+
+    <div id="bottomOptions">
+      <input type="checkbox" id="fasterModeCheckbox" /> وضع سريع
+      <input type="checkbox" id="rotatingLettersCheckbox" checked /> حروف متغيرة
+
+      <div class="colorButton grayscale" onclick="setColorMode('grayscale')"></div>
+      <div class="colorButton inverted" onclick="setColorMode('inverted')"></div>
+      <div class="colorButton umich" onclick="setColorMode('umich')"></div>
+      <div class="colorButton mint" onclick="setColorMode('mint')"></div>
+      <div class="colorButton peach" onclick="setColorMode('peach')"></div>
+      <div class="colorButton lavender" onclick="setColorMode('lavender')"></div>
+
+      <span id="soundToggle">🔊</span>
+      <button id="pauseBtn">إيقاف مؤقت</button>
+    </div>
+  </div>
+
+  <div id="accordionToggle">📘 عرض جدول الحروف</div>
+  <div id="letterGridWrapper">
+    <div id="letterGrid"></div>
+  </div>
+<script>
+class Runner {
+  constructor() {
+    this.width = 34;
+    this.height = 34;
+    this.x = 100;
+    this.y = canvas.height - this.height;
+    this.dy = 0;
+    this.jumpPower = -11;
+    this.gravity = 0.4;
+  }
+
+  draw() {
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--runner-outline');
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(this.x + 4, this.y + 4, this.width - 8, this.height - 8);
+    if (lastLetter) {
+      ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--letter-color');
+      ctx.font = "16px " + currentFont;
+      ctx.textAlign = "center";
+      ctx.fillText(lastLetter, this.x + this.width / 2, this.y + this.height / 2 + 5);
+    }
+  }
+
+  update() {
+    this.dy += this.gravity;
+    this.y += this.dy;
+
+    if (this.y < 0) {
+      this.y = 0;
+      this.dy = 0;
+    }
+
+    if (this.y > canvas.height - this.height) {
+      this.y = canvas.height - this.height;
+      this.dy = 0;
+    }
+
+    this.draw();
+  }
+
+  jump() {
+    this.dy = this.jumpPower;
+  }
+}
+
+class Obstacle {
+  constructor() {
+    this.width = 26;
+    const isTall = Math.random() < 0.1;
+    const base = isTall ? 280 : Math.random() * 100 + 60;
+    this.height = base * 0.8;
+    this.x = canvas.width;
+    this.fromTop = Math.random() < 0.5;
+    this.y = this.fromTop ? 0 : canvas.height - this.height;
+    this.letter = alphabet[alphabetIndex++ % alphabet.length];
+    this.letterLocked = false;
+    this.rotationIndex = 0;
+  }
+
+  draw() {
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--obstacle-color');
+    ctx.fillRect(this.x, this.y, this.width, this.height);
+    ctx.strokeStyle = '#000';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(this.x, this.y, this.width, this.height);
+
+    const letterY = this.fromTop ? this.y + this.height + 24 : this.y - 8;
+    ctx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--letter-color');
+    ctx.font = "30px " + currentFont;
+    ctx.textAlign = "center";
+    ctx.fillText(this.letter, this.x + this.width / 2, letterY);
+  }
+
+  update() {
+    this.x -= (fasterModeCheckbox.checked ? gameSpeed + 2 : gameSpeed);
+    if (!this.letterLocked && rotatingLettersCheckbox.checked) {
+      this.rotationIndex++;
+      this.letter = alphabet[this.rotationIndex % alphabet.length];
+    }
+    this.draw();
+  }
+
+  lockLetter() {
+    if (!this.letterLocked) {
+      this.letterLocked = true;
+      lastLetter = this.letter;
+      updateLetterCount(this.letter);
+      speak(this.letter);
+      score += 100;
+      scoreDisplay.innerText = score;
+      incrementStreak();
+      addJump();
+    }
+  }
+}
+
+function animate(timestamp) {
+  if (!gameStartTime) gameStartTime = timestamp;
+  if (!gameRunning || isPaused) return;
+
+  const elapsed = (timestamp - gameStartTime) / 1000;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (selectedTimeLimit !== "endless" && elapsed >= selectedTimeLimit) {
+    endGame();
+    return;
+  }
+
+  if (selectedTimeLimit === "endless") {
+    gameSpeed = baseSpeed + Math.min(3, elapsed / 30);
+  }
+
+  timerDisplay.innerText = selectedTimeLimit === "endless"
+    ? "∞"
+    : Math.max(0, Math.ceil(selectedTimeLimit - elapsed)) + " ث";
+
+  runner.update();
+  obstacles.forEach((ob, i) => {
+    ob.update();
+
+    if (
+      runner.x < ob.x + ob.width &&
+      runner.x + runner.width > ob.x &&
+      runner.y < ob.y + ob.height &&
+      runner.y + runner.height > ob.y
+    ) {
+      lives--;
+      updateLivesDisplay();
+      obstacles.splice(i, 1);
+      if (lives <= 0) {
+        endGame();
+      }
+    }
+
+    if (ob.x + ob.width < runner.x && !ob.letterLocked) ob.lockLetter();
+    if (ob.x + ob.width < 0) obstacles.splice(i, 1);
+  });
+
+  if (timestamp - lastObstacleSpawn > obstacleSpawnInterval) {
+    obstacles.push(new Obstacle());
+    lastObstacleSpawn = timestamp;
+  }
+
+  requestAnimationFrame(animate);
+}
+
+function endGame() {
+  gameRunning = false;
+  speak("انتهت اللعبة");
+  resetStreak();
+  setTimeout(() => {
+    const alertBox = document.createElement("div");
+    alertBox.style.position = "absolute";
+    alertBox.style.left = "50%";
+    alertBox.style.top = "60%";
+    alertBox.style.transform = "translate(-50%, -50%)";
+    alertBox.style.background = "#fff";
+    alertBox.style.padding = "20px";
+    alertBox.style.border = "2px solid #000";
+    alertBox.style.fontSize = "18px";
+    alertBox.innerHTML = `اللعبة انتهت!<br>عدد الحروف التي تم تجاوزها: ${score / 100}`;
+    document.getElementById("gameBox").appendChild(alertBox);
+  }, 300);
+}
+
+function restartGame() {
+  runner = new Runner();
+  obstacles = [];
+  score = 0;
+  alphabetIndex = 0;
+  gameRunning = true;
+  isPaused = false;
+  pauseBtn.textContent = "إيقاف مؤقت";
+  gameStartTime = null;
+  gameSpeed = baseSpeed;
+  scoreDisplay.innerText = score;
+  timerDisplay.innerText = "";
+  lives = 3;
+  jumpCount = 0;
+  updateLivesDisplay();
+  initLetterGrid();
+  resetStreak();
+  const selected = document.querySelector('input[name="timeLimit"]:checked').value;
+  selectedTimeLimit = selected === "endless" ? "endless" : parseInt(selected);
+  const oldAlert = document.querySelector("#gameBox div");
+  if (oldAlert) oldAlert.remove();
+  requestAnimationFrame(animate);
+}
+
+function togglePause() {
+  isPaused = !isPaused;
+  pauseBtn.textContent = isPaused ? "متابعة" : "إيقاف مؤقت";
+  if (!isPaused) requestAnimationFrame(animate);
+}
+
+startBtn.addEventListener("click", restartGame);
+
+window.addEventListener("keydown", (e) => {
+  if (e.code === "Space") {
+    e.preventDefault();
+    if (gameRunning && !isPaused) runner.jump();
+  } else if (e.key === '-') {
+    togglePause();
+  }
+});
+
+window.addEventListener("click", () => {
+  if (gameRunning && !isPaused) runner.jump();
+});
+
+window.addEventListener("resize", () => {
+  canvas.width = canvas.parentElement.clientWidth;
+  canvas.height = canvas.parentElement.clientHeight;
+});
+
+fontPicker.addEventListener("change", () => {
+  currentFont = fontPicker.value;
+  document.documentElement.style.setProperty('--game-font', currentFont);
+});
+
+soundToggle.addEventListener("click", () => {
+  soundEnabled = !soundEnabled;
+  soundToggle.innerText = soundEnabled ? "🔊" : "🔇";
+});
+
+pauseBtn.addEventListener("click", togglePause);
+</script>
+</body>
+</html>
